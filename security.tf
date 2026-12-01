@@ -16,3 +16,18 @@ resource "azurerm_key_vault" "main" {
 
   tags = local.common_tags
 }
+resource "azurerm_user_assigned_identity" "web" {
+  name                = "id-${var.project}-web-${var.environment}"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+
+  tags = local.common_tags
+}
+
+resource "azurerm_user_assigned_identity" "function" {
+  name                = "id-${var.project}-function-${var.environment}"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+
+  tags = local.common_tags
+}
