@@ -9,3 +9,15 @@ resource "azurerm_log_analytics_workspace" "main" {
 
   tags = local.common_tags
 }
+resource "azurerm_application_insights" "main" {
+  name                = "appi-${local.name_suffix}"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+
+  workspace_id     = azurerm_log_analytics_workspace.main.id
+  application_type = "web"
+
+  daily_data_cap_in_gb = 0.1
+
+  tags = local.common_tags
+}
