@@ -21,3 +21,20 @@ resource "azurerm_application_insights" "main" {
 
   tags = local.common_tags
 }
+resource "azurerm_monitor_action_group" "main" {
+  name                = "ag-${local.name_suffix}"
+  resource_group_name = azurerm_resource_group.main.name
+  short_name          = "StudBudget"
+
+  dynamic "email_receiver" {
+    for_each = nonsensitive(var.budget_alert_emails)
+
+    content {
+      name                    = "member-${email_receiver.key}"
+      email_address           = email_receiver.value
+      use_common_alert_schema = true
+    }
+  }
+
+  tags = local.common_tags
+}
