@@ -80,9 +80,7 @@ resource "azurerm_linux_web_app" "web" {
     WEBSITES_PORT                         = "8000"
     AZURE_CLIENT_ID                       = azurerm_user_assigned_identity.web.client_id
     APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.main.connection_string
-    STORAGE_ACCOUNT_NAME                  = var.data_storage_account_name
-    # Sans compte de stockage, l'application tourne en mémoire avec des données fictives.
-    SEED_DEMO = var.data_storage_account_name == "" ? "1" : "0"
+    STORAGE_ACCOUNT_NAME                  = azurerm_storage_account.main.name
   }
 
   tags = local.common_tags
@@ -136,26 +134,19 @@ resource "azurerm_linux_function_app" "report" {
 
   app_settings = {
     AZURE_CLIENT_ID      = azurerm_user_assigned_identity.function.client_id
-    STORAGE_ACCOUNT_NAME = var.data_storage_account_name
-    REPORTS_CONTAINER    = "reports"
+    STORAGE_ACCOUNT_NAME = azurerm_storage_account.main.name
+    REPORTS_CONTAINER    = azurerm_storage_container.reports.name
   }
 
   tags = local.common_tags
 }
 
 # --- Accès aux données (Table + Blob) ----------------------------------------
-# Activé dès que le compte de stockage des données (partie Storage) est fourni
-# via la variable data_storage_account_name.
-
-data "azurerm_storage_account" "data" {
-  count = var.data_storage_account_name == "" ? 0 : 1
-
-  name                = var.data_storage_account_name
-  resource_group_name = azurerm_resource_group.main.name
-}
+# Les identités managées accèdent au compte de stockage des données
+# (storage.tf) par RBAC, sans clé d'accès.
 
 locals {
-  data_role_assignments = { for key, value in {
+  data_role_assignments = {
     web_tables = {
       principal_id = azurerm_user_assigned_identity.web.principal_id
       role         = "Storage Table Data Contributor"
@@ -168,13 +159,13 @@ locals {
       principal_id = azurerm_user_assigned_identity.function.principal_id
       role         = "Storage Blob Data Contributor"
     }
-  } : key => value if var.data_storage_account_name != "" }
+  }
 }
 
 resource "azurerm_role_assignment" "data" {
   for_each = local.data_role_assignments
 
-  scope                = data.azurerm_storage_account.data[0].id
+  scope                = azurerm_storage_account.main.id
   role_definition_name = each.value.role
   principal_id         = each.value.principal_id
 }

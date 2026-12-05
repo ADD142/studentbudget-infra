@@ -16,8 +16,3 @@ variable "web_image_tag" {
   default     = "latest"
 }
 
-variable "data_storage_account_name" {
-  description = "Name of the storage account holding application data (Table + Blob). Empty = in-memory demo mode."
-  type        = string
-  default     = ""
-}

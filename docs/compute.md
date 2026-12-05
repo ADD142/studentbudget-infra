@@ -42,16 +42,16 @@ App sont envoyés vers le Log Analytics Workspace.
 
 ## 3. Lien avec la partie Storage
 
-La variable `data_storage_account_name` reçoit le nom du compte de stockage des
-données (tables `expenses`, `budgets` et conteneur `reports`) :
+Le compute utilise directement le compte de stockage défini dans `storage.tf`
+(`azurerm_storage_account.main`, tables `expenses` et `budgets`, conteneur
+`reports`) :
 
-- vide (par défaut) : l'application tourne en mode démonstration, en mémoire,
-  avec des données fictives ;
-- renseignée : les attributions de rôles RBAC sont créées et l'application
-  utilise Azure Table Storage.
+- son nom est injecté dans la Web App et la Function (`STORAGE_ACCOUNT_NAME`) ;
+- les identités managées reçoivent les rôles `Storage Table Data Contributor`
+  (Web App), `Storage Table Data Reader` et `Storage Blob Data Contributor`
+  (Function) sur ce compte.
 
-Quand `storage.tf` sera fusionné, la variable pourra être remplacée par une
-référence directe à la ressource de stockage.
+Aucune clé de stockage n'est utilisée par l'application.
 
 ## 4. Déploiement
 
