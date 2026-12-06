@@ -1,0 +1,156 @@
+{
+  "lenses": {
+    "0": {
+      "order": 0,
+      "parts": {
+        "0": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "colSpan": 6,
+            "rowSpan": 4
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceId",
+                "value": "${app_insights_id}"
+              },
+              {
+                "name": "chartType",
+                "value": 0
+              },
+              {
+                "name": "metrics",
+                "value": [
+                  {
+                    "name": "requests/count",
+                    "resourceId": "${app_insights_id}",
+                    "aggregationType": 1,
+                    "namespace": "Microsoft.Insights/components"
+                  }
+                ]
+              }
+            ],
+            "type": "Extension/HubsExtension/PartType/MonitorChartPart",
+            "settings": {},
+            "partHeader": {
+              "title": "HTTP Requests"
+            }
+          }
+        },
+        "1": {
+          "position": {
+            "x": 6,
+            "y": 0,
+            "colSpan": 6,
+            "rowSpan": 4
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceId",
+                "value": "${app_insights_id}"
+              },
+              {
+                "name": "chartType",
+                "value": 0
+              },
+              {
+                "name": "metrics",
+                "value": [
+                  {
+                    "name": "requests/duration",
+                    "resourceId": "${app_insights_id}",
+                    "aggregationType": 4,
+                    "namespace": "Microsoft.Insights/components"
+                  }
+                ]
+              }
+            ],
+            "type": "Extension/HubsExtension/PartType/MonitorChartPart",
+            "settings": {},
+            "partHeader": {
+              "title": "Average Response Time"
+            }
+          }
+        },
+        "2": {
+          "position": {
+            "x": 0,
+            "y": 4,
+            "colSpan": 6,
+            "rowSpan": 4
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceId",
+                "value": "${app_insights_id}"
+              },
+              {
+                "name": "chartType",
+                "value": 0
+              },
+              {
+                "name": "metrics",
+                "value": [
+                  {
+                    "name": "requests/failed",
+                    "resourceId": "${app_insights_id}",
+                    "aggregationType": 1,
+                    "namespace": "Microsoft.Insights/components"
+                  }
+                ]
+              }
+            ],
+            "type": "Extension/HubsExtension/PartType/MonitorChartPart",
+            "settings": {},
+            "partHeader": {
+              "title": "Failed Requests"
+            }
+          }
+        },
+        "3": {
+          "position": {
+            "x": 6,
+            "y": 4,
+            "colSpan": 6,
+            "rowSpan": 4
+          },
+          "metadata": {
+            "inputs": [
+              {
+                "name": "resourceId",
+                "value": "${app_insights_id}"
+              },
+              {
+                "name": "chartType",
+                "value": 0
+              },
+              {
+                "name": "metrics",
+                "value": [
+                  {
+                    "name": "availabilityResults/availabilityPercentage",
+                    "resourceId": "${app_insights_id}",
+                    "aggregationType": 4,
+                    "namespace": "Microsoft.Insights/components"
+                  }
+                ]
+              }
+            ],
+            "type": "Extension/HubsExtension/PartType/MonitorChartPart",
+            "settings": {},
+            "partHeader": {
+              "title": "Application Availability"
+            }
+          }
+        }
+      }
+    }
+  },
+  "metadata": {
+    "model": {}
+  }
+}

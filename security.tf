@@ -31,3 +31,17 @@ resource "azurerm_user_assigned_identity" "function" {
 
   tags = local.common_tags
 }
+
+# Permission to manage Key Vault secrets
+resource "azurerm_role_assignment" "keyvault_secrets_officer" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+# Permission for the web application to read secrets
+resource "azurerm_role_assignment" "web_keyvault_secrets_user" {
+  scope                = azurerm_key_vault.main.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.web.principal_id
+}
