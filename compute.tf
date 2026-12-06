@@ -1,149 +1,198 @@
-# -----------------------------------------------------------------------------
-# Compute — StudentBudget Cloud
-#
-# - Azure Container Registry : héberge l'image Docker de l'application Flask.
-# - App Service Plan Linux    : partagé par la Web App et la Function App.
-# - Web App for Containers    : exécute l'image Flask depuis ACR.
-# - Function App (Python)     : génère les rapports CSV mensuels.
-#
-# Les identités managées (security.tf) servent à tirer l'image depuis ACR
-# et à accéder au stockage des données sans secret.
-# -----------------------------------------------------------------------------
-
-# --- Azure Container Registry -------------------------------------------------
+# --- Azure Container Registry ---
 
 resource "azurerm_container_registry" "main" {
-  # Nom alphanumérique uniquement, unique mondialement : acrstudentbudgetprod
   name                = "acr${var.project}${var.environment}"
   resource_group_name = azurerm_resource_group.main.name
   location            = azurerm_resource_group.main.location
   sku                 = "Basic"
-
-  # Pas de compte admin : l'authentification passe par Entra ID / identité managée.
-  admin_enabled = false
-
-  tags = local.common_tags
+  admin_enabled       = false
+  tags                = local.common_tags
 }
 
-# La Web App tire l'image avec son identité managée (rôle AcrPull).
+# --- ACR access through managed identities ---
+
 resource "azurerm_role_assignment" "web_acr_pull" {
   scope                = azurerm_container_registry.main.id
   role_definition_name = "AcrPull"
   principal_id         = azurerm_user_assigned_identity.web.principal_id
 }
 
-# --- App Service Plan ---------------------------------------------------------
+resource "azurerm_role_assignment" "function_acr_pull" {
+  scope                = azurerm_container_registry.main.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_user_assigned_identity.function.principal_id
+}
 
-resource "azurerm_service_plan" "main" {
-  name                = "asp-${local.name_suffix}"
-  resource_group_name = azurerm_resource_group.main.name
-  location            = azurerm_resource_group.main.location
-  os_type             = "Linux"
-  sku_name            = var.app_service_sku
+# --- Container Apps Environment ---
+
+resource "azurerm_container_app_environment" "main" {
+  name                       = "cae-${local.name_suffix}"
+  location                   = azurerm_resource_group.main.location
+  resource_group_name        = azurerm_resource_group.main.name
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+
+  infrastructure_subnet_id       = azurerm_subnet.container_apps.id
+  internal_load_balancer_enabled = false
+
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
 
   tags = local.common_tags
 }
 
-# --- Web App (Flask conteneurisé) --------------------------------------------
+# --- Flask Container App ---
 
-resource "azurerm_linux_web_app" "web" {
-  name                = "app-${local.name_suffix}"
-  resource_group_name = azurerm_resource_group.main.name
-  location            = azurerm_resource_group.main.location
-  service_plan_id     = azurerm_service_plan.main.id
-  https_only          = true
+resource "azurerm_container_app" "web" {
+  name                         = "app-${local.name_suffix}"
+  container_app_environment_id = azurerm_container_app_environment.main.id
+  resource_group_name          = azurerm_resource_group.main.name
+  revision_mode                = "Single"
+  workload_profile_name        = "Consumption"
 
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.web.id]
   }
 
-  site_config {
-    always_on           = true
-    ftps_state          = "Disabled"
-    minimum_tls_version = "1.2"
-    http2_enabled       = true
+  registry {
+    server   = azurerm_container_registry.main.login_server
+    identity = azurerm_user_assigned_identity.web.id
+  }
 
-    health_check_path                 = "/health"
-    health_check_eviction_time_in_min = 5
+  secret {
+    name                = "flask-secret-key"
+    identity            = azurerm_user_assigned_identity.web.id
+    key_vault_secret_id = "${azurerm_key_vault.main.vault_uri}secrets/flask-secret-key"
+  }
 
-    container_registry_use_managed_identity       = true
-    container_registry_managed_identity_client_id = azurerm_user_assigned_identity.web.client_id
+  ingress {
+    external_enabled           = true
+    target_port                = 8000
+    transport                  = "auto"
+    allow_insecure_connections = false
 
-    application_stack {
-      docker_image_name   = "${var.web_image_name}:${var.web_image_tag}"
-      docker_registry_url = "https://${azurerm_container_registry.main.login_server}"
+    traffic_weight {
+      latest_revision = true
+      percentage      = 100
     }
   }
 
-  app_settings = {
-    WEBSITES_PORT                         = "8000"
-    AZURE_CLIENT_ID                       = azurerm_user_assigned_identity.web.client_id
-    APPLICATIONINSIGHTS_CONNECTION_STRING = azurerm_application_insights.main.connection_string
-    STORAGE_ACCOUNT_NAME                  = azurerm_storage_account.main.name
+  template {
+    min_replicas = 0
+    max_replicas = 2
+
+    container {
+      name   = "studentbudget-web"
+      image  = "${azurerm_container_registry.main.login_server}/${var.web_image_name}:${var.web_image_tag}"
+      cpu    = 0.5
+      memory = "1Gi"
+
+      env {
+        name  = "AZURE_CLIENT_ID"
+        value = azurerm_user_assigned_identity.web.client_id
+      }
+
+      env {
+        name  = "STORAGE_ACCOUNT_NAME"
+        value = azurerm_storage_account.main.name
+      }
+
+      env {
+        name  = "APPLICATIONINSIGHTS_CONNECTION_STRING"
+        value = azurerm_application_insights.main.connection_string
+      }
+
+      env {
+        name        = "SECRET_KEY"
+        secret_name = "flask-secret-key"
+      }
+
+      liveness_probe {
+        transport = "HTTP"
+        port      = 8000
+        path      = "/health"
+      }
+
+      readiness_probe {
+        transport = "HTTP"
+        port      = 8000
+        path      = "/health"
+      }
+    }
   }
 
   tags = local.common_tags
 
-  depends_on = [azurerm_role_assignment.web_acr_pull]
+  depends_on = [
+    azurerm_role_assignment.web_acr_pull,
+    azurerm_role_assignment.web_keyvault_secrets_user,
+    azurerm_role_assignment.data
+  ]
 }
 
-# --- Function App (rapports CSV) ---------------------------------------------
+# --- Scheduled report generation job ---
 
-# Stockage technique requis par le runtime Azure Functions (AzureWebJobsStorage).
-resource "azurerm_storage_account" "function" {
-  name                     = "st${var.project}fn${var.environment}"
-  resource_group_name      = azurerm_resource_group.main.name
-  location                 = azurerm_resource_group.main.location
-  account_tier             = "Standard"
-  account_replication_type = "LRS"
+resource "azurerm_container_app_job" "report" {
+  name                         = "job-${local.name_suffix}"
+  location                     = azurerm_resource_group.main.location
+  resource_group_name          = azurerm_resource_group.main.name
+  container_app_environment_id = azurerm_container_app_environment.main.id
+  workload_profile_name        = "Consumption"
 
-  min_tls_version                 = "TLS1_2"
-  https_traffic_only_enabled      = true
-  allow_nested_items_to_be_public = false
-
-  tags = local.common_tags
-}
-
-resource "azurerm_linux_function_app" "report" {
-  name                = "func-${local.name_suffix}"
-  resource_group_name = azurerm_resource_group.main.name
-  location            = azurerm_resource_group.main.location
-  service_plan_id     = azurerm_service_plan.main.id
-  https_only          = true
-
-  storage_account_name       = azurerm_storage_account.function.name
-  storage_account_access_key = azurerm_storage_account.function.primary_access_key
+  replica_timeout_in_seconds = 300
+  replica_retry_limit        = 1
 
   identity {
     type         = "UserAssigned"
     identity_ids = [azurerm_user_assigned_identity.function.id]
   }
 
-  site_config {
-    always_on           = true
-    ftps_state          = "Disabled"
-    minimum_tls_version = "1.2"
+  registry {
+    server   = azurerm_container_registry.main.login_server
+    identity = azurerm_user_assigned_identity.function.id
+  }
 
-    application_insights_connection_string = azurerm_application_insights.main.connection_string
+  schedule_trigger_config {
+    cron_expression          = "0 6 1 * *"
+    parallelism              = 1
+    replica_completion_count = 1
+  }
 
-    application_stack {
-      python_version = "3.12"
+  template {
+    container {
+      name   = "studentbudget-report"
+      image  = "${azurerm_container_registry.main.login_server}/${var.report_image_name}:${var.report_image_tag}"
+      cpu    = 0.5
+      memory = "1Gi"
+
+      env {
+        name  = "AZURE_CLIENT_ID"
+        value = azurerm_user_assigned_identity.function.client_id
+      }
+
+      env {
+        name  = "STORAGE_ACCOUNT_NAME"
+        value = azurerm_storage_account.main.name
+      }
+
+      env {
+        name  = "REPORTS_CONTAINER"
+        value = azurerm_storage_container.reports.name
+      }
     }
   }
 
-  app_settings = {
-    AZURE_CLIENT_ID      = azurerm_user_assigned_identity.function.client_id
-    STORAGE_ACCOUNT_NAME = azurerm_storage_account.main.name
-    REPORTS_CONTAINER    = azurerm_storage_container.reports.name
-  }
-
   tags = local.common_tags
+
+  depends_on = [
+    azurerm_role_assignment.function_acr_pull,
+    azurerm_role_assignment.data
+  ]
 }
 
-# --- Accès aux données (Table + Blob) ----------------------------------------
-# Les identités managées accèdent au compte de stockage des données
-# (storage.tf) par RBAC, sans clé d'accès.
+# --- Existing data access permissions ---
 
 locals {
   data_role_assignments = {
@@ -170,26 +219,18 @@ resource "azurerm_role_assignment" "data" {
   principal_id         = each.value.principal_id
 }
 
-# --- Supervision : journaux de la Web App vers Log Analytics -----------------
+# --- Legacy Function storage temporarily retained ---
 
-resource "azurerm_monitor_diagnostic_setting" "web" {
-  name                       = "diag-app-${local.name_suffix}"
-  target_resource_id         = azurerm_linux_web_app.web.id
-  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+resource "azurerm_storage_account" "function" {
+  name                     = "st${var.project}fn${var.environment}"
+  resource_group_name      = azurerm_resource_group.main.name
+  location                 = azurerm_resource_group.main.location
+  account_tier             = "Standard"
+  account_replication_type = "LRS"
 
-  enabled_log {
-    category = "AppServiceHTTPLogs"
-  }
+  min_tls_version                 = "TLS1_2"
+  https_traffic_only_enabled      = true
+  allow_nested_items_to_be_public = false
 
-  enabled_log {
-    category = "AppServiceConsoleLogs"
-  }
-
-  enabled_log {
-    category = "AppServiceAppLogs"
-  }
-
-  enabled_metric {
-    category = "AllMetrics"
-  }
+  tags = local.common_tags
 }

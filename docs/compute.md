@@ -1,90 +1,171 @@
 # Compute — StudentBudget Cloud
 
-Responsable : Akram EL HASSNAOUI (Application et Compute)
 
-## 1. Ressources créées (`compute.tf`)
+## 1. Ressources créées
 
 | Ressource | Nom | Rôle |
 |---|---|---|
-| Azure Container Registry (Basic) | `acrstudentbudgetprod` | Stocke l'image Docker de l'application Flask |
-| App Service Plan Linux (B1) | `asp-studentbudget-prod` | Puissance de calcul partagée Web App + Function |
-| Web App for Containers | `app-studentbudget-prod` | Exécute l'image Flask depuis ACR |
-| Function App Python 3.12 | `func-studentbudget-prod` | Génère les rapports CSV mensuels |
-| Storage Account | `ststudentbudgetfnprod` | Stockage technique du runtime Functions |
-| Diagnostic setting | `diag-app-studentbudget-prod` | Envoie les journaux de la Web App vers Log Analytics |
+| Azure Container Registry (Basic) | `acrstudentbudgetprod` | Stockage des deux images Docker |
+| Container Apps Environment | `cae-studentbudget-prod` | Environnement de calcul partagé |
+| Azure Container App | `app-studentbudget-prod` | Exécution de l'application Flask |
+| Azure Container Apps Job | `job-studentbudget-prod` | Génération des rapports CSV mensuels |
+
+Le compte `ststudentbudgetfnprod`, initialement prévu pour Azure Functions, reste provisionné mais n'est plus utilisé par les composants de calcul.
 
 ## 2. Choix d'architecture
 
-**Web App for Containers plutôt que Container Apps ou AKS.**
-Une seule application conteneurisée, sans besoin d'orchestration : App Service
-est le service le plus simple, compatible Azure for Students, avec HTTPS,
-health check et intégration Application Insights natifs. AKS serait
-surdimensionné et coûteux pour ce prototype.
+### Architecture initiale et contraintes
 
-**Function App sur le même plan B1.**
-Le plan Consumption (Y1) peut avoir un quota de 0 sur certains abonnements
-Azure for Students. Réutiliser le plan B1 évite ce risque et n'ajoute aucun
-coût. `always_on` garantit l'exécution du déclencheur Timer.
+L'architecture initiale reposait sur Azure App Service et Azure Functions, avec un plan Linux B1 partagé.
 
-**Aucun secret pour l'image et les données.**
-- Le compte admin ACR est désactivé.
-- La Web App tire l'image avec son identité managée `id-studentbudget-web-prod`
-  (rôle `AcrPull`, créé dans `compute.tf`).
-- L'accès aux tables et blobs de données passe par les identités managées
-  (rôles `Storage Table Data Contributor`, `Storage Table Data Reader`,
-  `Storage Blob Data Contributor`), via `DefaultAzureCredential` et la variable
-  `AZURE_CLIENT_ID`.
+Le déploiement a échoué en raison des restrictions de quotas de l'abonnement Azure for Students. Le quota disponible pour le plan B1 était nul. La demande d'augmentation du quota n'a pas abouti automatiquement.
 
-**Supervision.**
-La chaîne de connexion Application Insights (`monitoring.tf`) est injectée dans
-la Web App et la Function. Les journaux HTTP, console et applicatifs de la Web
-App sont envoyés vers le Log Analytics Workspace.
+L'équipe a donc adopté Azure Container Apps et Azure Container Apps Job avec le profil Consumption.
 
-## 3. Lien avec la partie Storage
+### Azure Container Apps
 
-Le compute utilise directement le compte de stockage défini dans `storage.tf`
-(`azurerm_storage_account.main`, tables `expenses` et `budgets`, conteneur
-`reports`) :
+L'application Flask est exécutée dans un conteneur Docker avec Gunicorn.
 
-- son nom est injecté dans la Web App et la Function (`STORAGE_ACCOUNT_NAME`) ;
-- les identités managées reçoivent les rôles `Storage Table Data Contributor`
-  (Web App), `Storage Table Data Reader` et `Storage Blob Data Contributor`
-  (Function) sur ce compte.
+- CPU : 0,5 vCPU.
+- Mémoire : 1 Gio.
+- Nombre minimal de réplicas : 0.
+- Nombre maximal de réplicas : 2.
+- Port du conteneur : 8000.
+- Point d'entrée public HTTPS.
+- Sondes de santé sur `/health`.
 
-Aucune clé de stockage n'est utilisée par l'application.
+La mise à l'échelle automatique permet d'adapter les ressources à la charge et de limiter les coûts pendant les périodes d'inactivité.
 
-## 4. Déploiement
+### Azure Container Apps Job
 
-Pré-requis : les attributions de rôles (`azurerm_role_assignment`) exigent
-Owner ou User Access Administrator. Le `terraform apply` est donc exécuté par
-l'opérateur de déploiement (propriétaire de l'abonnement).
+Le job génère automatiquement un rapport CSV pour le mois précédent.
+
+- CPU : 0,5 vCPU.
+- Mémoire : 1 Gio.
+- Déclenchement : `0 6 1 * *`.
+- Exécution programmée le premier jour de chaque mois à 06 h 00 UTC.
+- Durée maximale d'exécution : 300 secondes.
+- Une nouvelle tentative autorisée en cas d'échec.
+
+Le job peut également être déclenché manuellement.
+
+### Alternatives
+
+Azure Kubernetes Service (AKS) a été écarté en raison de sa complexité pour un prototype de cette taille.
+
+Azure Container Apps permet de conserver une architecture conteneurisée sans administrer directement un cluster Kubernetes.
+
+## 3. Sécurité et accès au stockage
+
+Les deux composants utilisent des identités managées distinctes.
+
+| Identité | Rôle RBAC | Utilisation |
+|---|---|---|
+| `id-studentbudget-web-prod` | AcrPull | Récupération de l'image Docker |
+| `id-studentbudget-web-prod` | Storage Table Data Contributor | Lecture et écriture des dépenses et budgets |
+| `id-studentbudget-web-prod` | Key Vault Secrets User | Récupération du secret Flask |
+| `id-studentbudget-function-prod` | AcrPull | Récupération de l'image du job |
+| `id-studentbudget-function-prod` | Storage Table Data Reader | Lecture des dépenses |
+| `id-studentbudget-function-prod` | Storage Blob Data Contributor | Génération des rapports CSV |
+
+Le compte administrateur ACR est désactivé.
+
+L'application utilise `DefaultAzureCredential` et la variable `AZURE_CLIENT_ID` pour accéder au stockage sans clé d'accès codée en dur.
+
+Le secret Flask est conservé dans Azure Key Vault et référencé par Container Apps.
+
+## 4. Intégration réseau
+
+Les deux composants sont déployés dans un environnement Container Apps intégré au réseau virtuel `vnet-studentbudget-prod`.
+
+Le sous-réseau dédié `snet-container-apps` utilise la plage `10.0.3.0/24`.
+
+Un Network Security Group est associé à ce sous-réseau. L'accès public à l'application est assuré par l'ingress HTTPS de Container Apps.
+
+## 5. Supervision
+
+Les journaux des conteneurs sont centralisés dans Azure Log Analytics.
+
+L'application Flask est instrumentée avec Azure Monitor OpenTelemetry et Application Insights.
+
+Les indicateurs collectés comprennent :
+
+- Le nombre de requêtes HTTP.
+- Le temps de réponse moyen.
+- Les requêtes en échec.
+- Les appels aux dépendances externes.
+
+Deux alertes techniques et une alerte budgétaire sont configurées. Un tableau de bord Azure Monitor permet de visualiser les métriques.
+
+## 6. Publication des images Docker
+
+Depuis le dépôt `studentbudget-app` :
 
 ```bash
-terraform plan
-terraform apply
+az acr login --name acrstudentbudgetprod
+
+docker build -t acrstudentbudgetprod.azurecr.io/studentbudget-web:monitoring-v2 .
+
+docker push acrstudentbudgetprod.azurecr.io/studentbudget-web:monitoring-v2
+
+docker build -t acrstudentbudgetprod.azurecr.io/studentbudget-report:latest ./function
+
+docker push acrstudentbudgetprod.azurecr.io/studentbudget-report:latest
 ```
 
-Publication de l'image (build effectué dans Azure, Docker local non requis),
-depuis le dépôt `studentbudget-app` :
+Le registre ACR doit être provisionné avant la publication des images.
+
+## 7. Déploiement Terraform
+
+Depuis le dépôt `studentbudget-infra`, après configuration du backend, des variables et du secret Key Vault :
 
 ```bash
-az acr build --registry acrstudentbudgetprod --image studentbudget-web:latest .
-az webapp restart --name app-studentbudget-prod --resource-group rg-studentbudget-prod
+terraform init
+terraform fmt -check -recursive
+terraform validate
+terraform plan -out=tfplan
+terraform apply tfplan
 ```
 
-Vérification :
+L'opérateur de déploiement doit disposer des permissions nécessaires à la création des ressources et aux attributions de rôles RBAC.
+
+## 8. Vérifications
+
+### Application web
+
+```powershell
+$url = terraform output -raw web_app_url
+Invoke-RestMethod "$url/health"
+```
+
+Résultat attendu : `status: ok`.
+
+### Job de génération des rapports
 
 ```bash
-curl https://app-studentbudget-prod.azurewebsites.net/health
+az containerapp job start --name job-studentbudget-prod --resource-group rg-studentbudget-prod
+
+az containerapp job execution list --name job-studentbudget-prod --resource-group rg-studentbudget-prod -o table
 ```
 
-## 5. Coût estimé
+Résultat attendu : `Succeeded`.
 
-| Ressource | Coût mensuel approximatif |
-|---|---|
-| App Service Plan B1 | ~13 € |
-| ACR Basic | ~5 € |
-| Storage (Functions) | < 1 € |
+### Vérification du stockage
 
-Le budget Azure de 30 €/mois (`governance.tf`) couvre ces ressources. Le plan
-peut être supprimé après la soutenance pour économiser les crédits.
+```bash
+az storage blob list --account-name ststudentbudgetprod --container-name reports --auth-mode login -o table
+```
+
+Cette commande nécessite une permission de lecture des blobs.
+
+Les tests réalisés ont confirmé le fonctionnement de l'application, du job, de la génération des rapports CSV et de la collecte des métriques.
+
+## 9. Maîtrise des coûts
+
+Le profil Consumption permet une facturation liée à l'utilisation des ressources de calcul.
+
+Le registre ACR Basic, le stockage et les services de supervision peuvent également générer des coûts.
+
+Un budget de 30 € est configuré pour le groupe de ressources applicatif, avec des notifications aux seuils de 50 %, 80 % et 100 %.
+
+Le budget constitue un mécanisme d'alerte et non un plafond bloquant les dépenses.

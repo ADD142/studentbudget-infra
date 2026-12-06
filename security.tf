@@ -45,3 +45,8 @@ resource "azurerm_role_assignment" "web_keyvault_secrets_user" {
   role_definition_name = "Key Vault Secrets User"
   principal_id         = azurerm_user_assigned_identity.web.principal_id
 }
+resource "azurerm_role_assignment" "reports_reader" {
+  scope                = "${azurerm_storage_account.main.id}/blobServices/default/containers/${azurerm_storage_container.reports.name}"
+  role_definition_name = "Storage Blob Data Reader"
+  principal_id         = data.azurerm_client_config.current.object_id
+}

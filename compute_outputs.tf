@@ -9,16 +9,21 @@ output "acr_name" {
 }
 
 output "web_app_name" {
-  description = "Name of the Flask Web App"
-  value       = azurerm_linux_web_app.web.name
+  description = "Name of the Flask Container App"
+  value       = azurerm_container_app.web.name
 }
 
 output "web_app_url" {
-  description = "Public URL of the Flask Web App"
-  value       = "https://${azurerm_linux_web_app.web.default_hostname}"
+  description = "Public HTTPS URL of StudentBudget"
+  value       = "https://${azurerm_container_app.web.ingress[0].fqdn}"
 }
 
-output "function_app_name" {
-  description = "Name of the report Function App"
-  value       = azurerm_linux_function_app.report.name
+output "report_job_name" {
+  description = "Name of the scheduled report generation job"
+  value       = azurerm_container_app_job.report.name
+}
+
+output "container_apps_environment_name" {
+  description = "Name of the Container Apps Environment"
+  value       = azurerm_container_app_environment.main.name
 }
