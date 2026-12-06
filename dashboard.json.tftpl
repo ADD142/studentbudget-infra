@@ -13,29 +13,111 @@
           "metadata": {
             "inputs": [
               {
-                "name": "resourceId",
-                "value": "${app_insights_id}"
-              },
-              {
-                "name": "chartType",
-                "value": 0
-              },
-              {
-                "name": "metrics",
-                "value": [
-                  {
-                    "name": "requests/count",
-                    "resourceId": "${app_insights_id}",
-                    "aggregationType": 1,
-                    "namespace": "Microsoft.Insights/components"
+                "name": "options",
+                "value": {
+                  "chart": {
+                    "metrics": [
+                      {
+                        "resourceMetadata": {
+                          "id": "${app_insights_id}"
+                        },
+                        "name": "requests/count",
+                        "aggregationType": 1,
+                        "namespace": "microsoft.insights/components/kusto",
+                        "metricVisualization": {
+                          "displayName": "Server requests"
+                        }
+                      }
+                    ],
+                    "title": "Nombre de requêtes HTTP",
+                    "titleKind": 2,
+                    "visualization": {
+                      "chartType": 2,
+                      "legendVisualization": {
+                        "isVisible": true,
+                        "position": 2,
+                        "hideHoverCard": false,
+                        "hideLabelNames": true
+                      },
+                      "axisVisualization": {
+                        "x": {
+                          "isVisible": true,
+                          "axisType": 2
+                        },
+                        "y": {
+                          "isVisible": true,
+                          "axisType": 1
+                        }
+                      }
+                    },
+                    "timespan": {
+                      "relative": {
+                        "duration": 86400000
+                      },
+                      "showUTCTime": false,
+                      "grain": 1
+                    }
                   }
-                ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "sharedTimeRange",
+                "isOptional": true
               }
             ],
             "type": "Extension/HubsExtension/PartType/MonitorChartPart",
-            "settings": {},
-            "partHeader": {
-              "title": "HTTP Requests"
+            "settings": {
+              "content": {
+                "options": {
+                  "chart": {
+                    "metrics": [
+                      {
+                        "resourceMetadata": {
+                          "id": "${app_insights_id}"
+                        },
+                        "name": "requests/count",
+                        "aggregationType": 1,
+                        "namespace": "microsoft.insights/components/kusto",
+                        "metricVisualization": {
+                          "displayName": "Server requests"
+                        }
+                      }
+                    ],
+                    "title": "Nombre de requêtes HTTP",
+                    "titleKind": 2,
+                    "visualization": {
+                      "chartType": 2,
+                      "legendVisualization": {
+                        "isVisible": true,
+                        "position": 2,
+                        "hideHoverCard": false,
+                        "hideLabelNames": true
+                      },
+                      "axisVisualization": {
+                        "x": {
+                          "isVisible": true,
+                          "axisType": 2
+                        },
+                        "y": {
+                          "isVisible": true,
+                          "axisType": 1
+                        }
+                      },
+                      "disablePinning": true
+                    }
+                  }
+                }
+              }
+            },
+            "filters": {
+              "MsPortalFx_TimeRange": {
+                "model": {
+                  "format": "local",
+                  "granularity": "auto",
+                  "relative": "1440m"
+                }
+              }
             }
           }
         },
@@ -49,29 +131,111 @@
           "metadata": {
             "inputs": [
               {
-                "name": "resourceId",
-                "value": "${app_insights_id}"
-              },
-              {
-                "name": "chartType",
-                "value": 0
-              },
-              {
-                "name": "metrics",
-                "value": [
-                  {
-                    "name": "requests/duration",
-                    "resourceId": "${app_insights_id}",
-                    "aggregationType": 4,
-                    "namespace": "Microsoft.Insights/components"
+                "name": "options",
+                "value": {
+                  "chart": {
+                    "metrics": [
+                      {
+                        "resourceMetadata": {
+                          "id": "${app_insights_id}"
+                        },
+                        "name": "requests/duration",
+                        "aggregationType": 4,
+                        "namespace": "microsoft.insights/components/kusto",
+                        "metricVisualization": {
+                          "displayName": "Server response time"
+                        }
+                      }
+                    ],
+                    "title": "Temps de réponse moyen",
+                    "titleKind": 2,
+                    "visualization": {
+                      "chartType": 2,
+                      "legendVisualization": {
+                        "isVisible": true,
+                        "position": 2,
+                        "hideHoverCard": false,
+                        "hideLabelNames": true
+                      },
+                      "axisVisualization": {
+                        "x": {
+                          "isVisible": true,
+                          "axisType": 2
+                        },
+                        "y": {
+                          "isVisible": true,
+                          "axisType": 1
+                        }
+                      }
+                    },
+                    "timespan": {
+                      "relative": {
+                        "duration": 86400000
+                      },
+                      "showUTCTime": false,
+                      "grain": 1
+                    }
                   }
-                ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "sharedTimeRange",
+                "isOptional": true
               }
             ],
             "type": "Extension/HubsExtension/PartType/MonitorChartPart",
-            "settings": {},
-            "partHeader": {
-              "title": "Average Response Time"
+            "settings": {
+              "content": {
+                "options": {
+                  "chart": {
+                    "metrics": [
+                      {
+                        "resourceMetadata": {
+                          "id": "${app_insights_id}"
+                        },
+                        "name": "requests/duration",
+                        "aggregationType": 4,
+                        "namespace": "microsoft.insights/components/kusto",
+                        "metricVisualization": {
+                          "displayName": "Server response time"
+                        }
+                      }
+                    ],
+                    "title": "Temps de réponse moyen",
+                    "titleKind": 2,
+                    "visualization": {
+                      "chartType": 2,
+                      "legendVisualization": {
+                        "isVisible": true,
+                        "position": 2,
+                        "hideHoverCard": false,
+                        "hideLabelNames": true
+                      },
+                      "axisVisualization": {
+                        "x": {
+                          "isVisible": true,
+                          "axisType": 2
+                        },
+                        "y": {
+                          "isVisible": true,
+                          "axisType": 1
+                        }
+                      },
+                      "disablePinning": true
+                    }
+                  }
+                }
+              }
+            },
+            "filters": {
+              "MsPortalFx_TimeRange": {
+                "model": {
+                  "format": "local",
+                  "granularity": "auto",
+                  "relative": "1440m"
+                }
+              }
             }
           }
         },
@@ -85,29 +249,111 @@
           "metadata": {
             "inputs": [
               {
-                "name": "resourceId",
-                "value": "${app_insights_id}"
-              },
-              {
-                "name": "chartType",
-                "value": 0
-              },
-              {
-                "name": "metrics",
-                "value": [
-                  {
-                    "name": "requests/failed",
-                    "resourceId": "${app_insights_id}",
-                    "aggregationType": 1,
-                    "namespace": "Microsoft.Insights/components"
+                "name": "options",
+                "value": {
+                  "chart": {
+                    "metrics": [
+                      {
+                        "resourceMetadata": {
+                          "id": "${app_insights_id}"
+                        },
+                        "name": "requests/failed",
+                        "aggregationType": 1,
+                        "namespace": "microsoft.insights/components/kusto",
+                        "metricVisualization": {
+                          "displayName": "Failed requests"
+                        }
+                      }
+                    ],
+                    "title": "Requêtes en échec",
+                    "titleKind": 2,
+                    "visualization": {
+                      "chartType": 2,
+                      "legendVisualization": {
+                        "isVisible": true,
+                        "position": 2,
+                        "hideHoverCard": false,
+                        "hideLabelNames": true
+                      },
+                      "axisVisualization": {
+                        "x": {
+                          "isVisible": true,
+                          "axisType": 2
+                        },
+                        "y": {
+                          "isVisible": true,
+                          "axisType": 1
+                        }
+                      }
+                    },
+                    "timespan": {
+                      "relative": {
+                        "duration": 86400000
+                      },
+                      "showUTCTime": false,
+                      "grain": 1
+                    }
                   }
-                ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "sharedTimeRange",
+                "isOptional": true
               }
             ],
             "type": "Extension/HubsExtension/PartType/MonitorChartPart",
-            "settings": {},
-            "partHeader": {
-              "title": "Failed Requests"
+            "settings": {
+              "content": {
+                "options": {
+                  "chart": {
+                    "metrics": [
+                      {
+                        "resourceMetadata": {
+                          "id": "${app_insights_id}"
+                        },
+                        "name": "requests/failed",
+                        "aggregationType": 1,
+                        "namespace": "microsoft.insights/components/kusto",
+                        "metricVisualization": {
+                          "displayName": "Failed requests"
+                        }
+                      }
+                    ],
+                    "title": "Requêtes en échec",
+                    "titleKind": 2,
+                    "visualization": {
+                      "chartType": 2,
+                      "legendVisualization": {
+                        "isVisible": true,
+                        "position": 2,
+                        "hideHoverCard": false,
+                        "hideLabelNames": true
+                      },
+                      "axisVisualization": {
+                        "x": {
+                          "isVisible": true,
+                          "axisType": 2
+                        },
+                        "y": {
+                          "isVisible": true,
+                          "axisType": 1
+                        }
+                      },
+                      "disablePinning": true
+                    }
+                  }
+                }
+              }
+            },
+            "filters": {
+              "MsPortalFx_TimeRange": {
+                "model": {
+                  "format": "local",
+                  "granularity": "auto",
+                  "relative": "1440m"
+                }
+              }
             }
           }
         },
@@ -121,29 +367,111 @@
           "metadata": {
             "inputs": [
               {
-                "name": "resourceId",
-                "value": "${app_insights_id}"
-              },
-              {
-                "name": "chartType",
-                "value": 0
-              },
-              {
-                "name": "metrics",
-                "value": [
-                  {
-                    "name": "availabilityResults/availabilityPercentage",
-                    "resourceId": "${app_insights_id}",
-                    "aggregationType": 4,
-                    "namespace": "Microsoft.Insights/components"
+                "name": "options",
+                "value": {
+                  "chart": {
+                    "metrics": [
+                      {
+                        "resourceMetadata": {
+                          "id": "${app_insights_id}"
+                        },
+                        "name": "dependencies/count",
+                        "aggregationType": 1,
+                        "namespace": "microsoft.insights/components/kusto",
+                        "metricVisualization": {
+                          "displayName": "Dependency calls"
+                        }
+                      }
+                    ],
+                    "title": "Appels aux dépendances",
+                    "titleKind": 2,
+                    "visualization": {
+                      "chartType": 2,
+                      "legendVisualization": {
+                        "isVisible": true,
+                        "position": 2,
+                        "hideHoverCard": false,
+                        "hideLabelNames": true
+                      },
+                      "axisVisualization": {
+                        "x": {
+                          "isVisible": true,
+                          "axisType": 2
+                        },
+                        "y": {
+                          "isVisible": true,
+                          "axisType": 1
+                        }
+                      }
+                    },
+                    "timespan": {
+                      "relative": {
+                        "duration": 86400000
+                      },
+                      "showUTCTime": false,
+                      "grain": 1
+                    }
                   }
-                ]
+                },
+                "isOptional": true
+              },
+              {
+                "name": "sharedTimeRange",
+                "isOptional": true
               }
             ],
             "type": "Extension/HubsExtension/PartType/MonitorChartPart",
-            "settings": {},
-            "partHeader": {
-              "title": "Application Availability"
+            "settings": {
+              "content": {
+                "options": {
+                  "chart": {
+                    "metrics": [
+                      {
+                        "resourceMetadata": {
+                          "id": "${app_insights_id}"
+                        },
+                        "name": "dependencies/count",
+                        "aggregationType": 1,
+                        "namespace": "microsoft.insights/components/kusto",
+                        "metricVisualization": {
+                          "displayName": "Dependency calls"
+                        }
+                      }
+                    ],
+                    "title": "Appels aux dépendances",
+                    "titleKind": 2,
+                    "visualization": {
+                      "chartType": 2,
+                      "legendVisualization": {
+                        "isVisible": true,
+                        "position": 2,
+                        "hideHoverCard": false,
+                        "hideLabelNames": true
+                      },
+                      "axisVisualization": {
+                        "x": {
+                          "isVisible": true,
+                          "axisType": 2
+                        },
+                        "y": {
+                          "isVisible": true,
+                          "axisType": 1
+                        }
+                      },
+                      "disablePinning": true
+                    }
+                  }
+                }
+              }
+            },
+            "filters": {
+              "MsPortalFx_TimeRange": {
+                "model": {
+                  "format": "local",
+                  "granularity": "auto",
+                  "relative": "1440m"
+                }
+              }
             }
           }
         }
@@ -151,6 +479,40 @@
     }
   },
   "metadata": {
-    "model": {}
+    "model": {
+      "timeRange": {
+        "value": {
+          "relative": {
+            "duration": 24,
+            "timeUnit": 1
+          }
+        },
+        "type": "MsPortalFx.Composition.Configuration.ValueTypes.TimeRange"
+      },
+      "filterLocale": {
+        "value": "fr-fr"
+      },
+      "filters": {
+        "value": {
+          "MsPortalFx_TimeRange": {
+            "model": {
+              "format": "utc",
+              "granularity": "auto",
+              "relative": "24h"
+            },
+            "displayCache": {
+              "name": "Heure UTC",
+              "value": "24 dernières heures"
+            },
+            "filteredPartIds": [
+              "StartboardPart-MonitorChartPart-738aab8a-463d-4276-8fa9-17beb52e7384",
+              "StartboardPart-MonitorChartPart-738aab8a-463d-4276-8fa9-17beb52e7386",
+              "StartboardPart-MonitorChartPart-738aab8a-463d-4276-8fa9-17beb52e7388",
+              "StartboardPart-MonitorChartPart-738aab8a-463d-4276-8fa9-17beb52e738a"
+            ]
+          }
+        }
+      }
+    }
   }
 }

@@ -37,3 +37,8 @@ output "functions_subnet_id" {
   description = "ID of the Functions subnet"
   value       = azurerm_subnet.functions.id
 }
+
+output "container_apps_subnet_id" {
+  description = "ID of the Container Apps subnet"
+  value       = azurerm_subnet.container_apps.id
+}
